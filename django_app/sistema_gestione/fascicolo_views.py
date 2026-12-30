@@ -26,17 +26,21 @@ def documenti_attivi(audit):
 
 def puo_vedere(request, audit) -> bool:
     """Esterni: chi consulta gli audit. Interni: come le evidenze, serve un ruolo sull'audit."""
+    if isinstance(audit, AuditEsterno):
+        from .esterni_views import puo_consultare
+
+        return puo_consultare(request, audit)
     if not _has_perm(request, PERM_AUDIT_VIEW):
         return False
-    if isinstance(audit, AuditEsterno):
-        return True
     return bool(request.user.is_superuser or _has_perm(request, PERM_AUDIT_EDIT)
                 or _has_perm(request, PERM_AUDIT_APPROVA) or audit.utente_e_auditor(request.user))
 
 
 def puo_gestire(request, audit) -> bool:
     if isinstance(audit, AuditEsterno):
-        return audit.stato != AuditEsterno.STATO_CHIUSO and _has_perm(request, PERM_AUDIT_EDIT)
+        from .esterni_views import puo_documenti
+
+        return audit.stato != AuditEsterno.STATO_CHIUSO and puo_documenti(request, audit)
     if audit.stato in (Audit.STATO_CHIUSO, Audit.STATO_ANNULLATO):
         return False
     return _has_perm(request, PERM_AUDIT_EDIT) or bool(

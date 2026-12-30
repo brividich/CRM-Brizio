@@ -1104,6 +1104,95 @@ class AuditPreparazione(models.Model):
     verificato_il = models.DateTimeField(auto_now=True)
 
 
+class RegolaCAR(models.Model):
+    """Termini e apertura delle CAR (MT CN 11): la regola generale (``ente`` vuoto) e le eccezioni per cliente o ente.
+
+    In un'eccezione i campi vuoti valgono come nella regola generale. I termini si calcolano una volta,
+    all'apertura della CAR: cambiare la regola non sposta le CAR già aperte.
+    """
+
+    GIORNI = "GIORNI"
+    LAVORATIVI = "LAVORATIVI"
+    MESI = "MESI"
+    UNITA_CHOICES = [(GIORNI, "giorni"), (LAVORATIVI, "giorni lavorativi"), (MESI, "mesi")]
+    DA_RICHIESTA = "RICHIESTA"
+    DA_RILIEVO = "RILIEVO"
+    DECORRENZA_CHOICES = [(DA_RICHIESTA, "Dalla richiesta della CAR"), (DA_RILIEVO, "Dalla data del rilievo")]
+    APRE_MANUALE = "MANUALE"
+    APRE_MAGGIORI = "MAGGIORI"
+    APRE_SEMPRE = "SEMPRE"
+    APERTURA_CHOICES = [(APRE_MANUALE, "A mano, quando serve o è richiesta"),
+                        (APRE_MAGGIORI, "Da sola per le NC maggiori"), (APRE_SEMPRE, "Da sola per ogni NC")]
+    TERMINI = ("contenimento", "analisi", "chiusura")
+
+    ente = models.CharField("Cliente o ente", max_length=200, unique=True, blank=True, default="",
+                            help_text="Vale per ogni nome che contiene queste parole: «Cliente Alfa» copre anche «Cliente Alfa S.p.A.».")
+    contenimento_valore = models.PositiveSmallIntegerField("Contenimento entro", null=True, blank=True)
+    contenimento_unita = models.CharField(max_length=10, choices=UNITA_CHOICES, default=GIORNI)
+    analisi_valore = models.PositiveSmallIntegerField("Analisi delle cause entro", null=True, blank=True)
+    analisi_unita = models.CharField(max_length=10, choices=UNITA_CHOICES, default=GIORNI)
+    chiusura_valore = models.PositiveSmallIntegerField("Chiusura entro", null=True, blank=True)
+    chiusura_unita = models.CharField(max_length=10, choices=UNITA_CHOICES, default=GIORNI)
+    decorrenza = models.CharField("I termini partono", max_length=10, choices=DECORRENZA_CHOICES, blank=True, default="")
+    apertura = models.CharField("La CAR si apre", max_length=10, choices=APERTURA_CHOICES, blank=True, default="")
+    aggiornata_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                      related_name="+")
+    aggiornata_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["ente"]
+        verbose_name = "Regola delle CAR"
+        verbose_name_plural = "Regole delle CAR"
+
+    def __str__(self) -> str:
+        return self.ente or "Regola generale"
+
+
+class IncaricoAudit(models.Model):
+    """Chi svolge una funzione su CAR, rilievi e Self Audit LPT (``services/incarichi.FUNZIONI``).
+
+    Senza nessuna scelta vale il permesso di ruolo del portale indicato dalla funzione.
+    """
+
+    funzione = models.CharField(max_length=20, unique=True)
+    ruoli_organigramma = models.ManyToManyField("anagrafica.RuoloOperativo", blank=True, related_name="+")
+    ruoli_portale = models.ManyToManyField("core.AccessGroup", blank=True, related_name="+")
+    persone = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="+")
+    # Altri gruppi già definiti: 2° livello, 3° livello, auditor interni.
+    include = models.JSONField(default=list, blank=True)
+    aggiornato_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Incarico audit"
+        verbose_name_plural = "Incarichi audit"
+
+    def __str__(self) -> str:
+        return self.funzione
+
+
+class DelegaIncarico(models.Model):
+    """Una persona svolge una funzione al posto di chi ne è incaricato, per un periodo. Revocata, resta nello storico."""
+
+    funzione = models.CharField(max_length=20, db_index=True)
+    delegato = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="deleghe_audit",
+                                 verbose_name="Persona delegata")
+    dal = models.DateField("Dal")
+    al = models.DateField("Al", null=True, blank=True, help_text="Vuoto = fino alla revoca.")
+    motivo = models.CharField("Motivo", max_length=250, blank=True, default="")
+    creata_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    creata_il = models.DateTimeField(auto_now_add=True)
+    revocata_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    revocata_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-dal", "-pk"]
+        verbose_name = "Delega audit"
+        verbose_name_plural = "Deleghe audit"
+
+    def __str__(self) -> str:
+        return f"{self.funzione} · {self.delegato}"
+
+
 class AzioneCorrettivaAudit(models.Model):
     # Stesso schema dell'analisi cause delle NC di produzione (anomalie.AnomaliaNC, sezione tolta), così i due
     # registri si leggono allo stesso modo.
@@ -1123,8 +1212,15 @@ class AzioneCorrettivaAudit(models.Model):
     data_richiesta = models.DateField("Data richiesta CAR")
     scadenza_concordata = models.DateField(
         "Chiusura richiesta entro", null=True, blank=True,
-        help_text="Data chiesta dal cliente, dall'ente o dall'auditor. Vuota = 3 mesi dalla richiesta (MT CN 11).",
+        help_text="Data chiesta dal cliente, dall'ente o dall'auditor. Vuota = termine delle impostazioni.",
     )
+    # Termini della regola in vigore all'apertura (``services/regole_car``). Vuoti nelle CAR nate prima:
+    # per quelle valgono 1 e 3 mesi dalla richiesta.
+    regola_nome = models.CharField(max_length=200, blank=True, default="")
+    contenimento_entro = models.DateField("Contenimento entro", null=True, blank=True)
+    analisi_entro = models.DateField("Analisi delle cause entro", null=True, blank=True)
+    chiusura_entro = models.DateField(null=True, blank=True)
+    contenuta_il = models.DateField("Contenimento attuato il", null=True, blank=True)
     responsabile = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="car_assegnate")
     analisi_metodo = models.CharField("Metodo di analisi", max_length=14, choices=METODO_CHOICES, blank=True, default="")
     analisi_perche = models.JSONField(default=list, blank=True)
@@ -1160,14 +1256,24 @@ class AzioneCorrettivaAudit(models.Model):
     @property
     def scadenza_analisi(self):
         from .services.audit_automation import aggiungi_mesi
-        entro = aggiungi_mesi(self.data_richiesta, 1)
+        entro = self.analisi_entro or aggiungi_mesi(self.data_richiesta, 1)
         # Se la chiusura è chiesta prima di un mese, l'analisi non può scadere dopo la chiusura.
         return min(entro, self.scadenza_concordata) if self.scadenza_concordata else entro
 
     @property
     def scadenza_chiusura(self):
         from .services.audit_automation import aggiungi_mesi
-        return self.proroga_al or self.scadenza_concordata or aggiungi_mesi(self.data_richiesta, 3)
+        return self.proroga_al or self.scadenza_concordata or self.termine_regola
+
+    @property
+    def termine_regola(self):
+        """Chiusura prevista dalla regola, senza date concordate né proroghe."""
+        from .services.audit_automation import aggiungi_mesi
+        return self.chiusura_entro or aggiungi_mesi(self.data_richiesta, 3)
+
+    @property
+    def contenimento_in_attesa(self) -> bool:
+        return bool(self.contenimento_entro and not self.contenuta_il and not self.chiusa_il)
 
 
 class RilevazioneKpi(models.Model):
@@ -1301,7 +1407,7 @@ def upload_to_audit_esterno(instance, filename: str) -> str:
 
 
 class AuditEsterno(models.Model):
-    """Audit di parte terza (ente di certificazione) o seconda parte (cliente, autorità).
+    """Audit di parte terza (ente di certificazione) o seconda parte (cliente, autorità), e Self Audit LPT.
 
     I rilievi diventano voci del Registro OFI (MOD.174) con origine questo audit e
     fonte l'ente: nessun registro separato.
@@ -1310,8 +1416,11 @@ class AuditEsterno(models.Model):
     TIPO_CHOICES = [
         ("CERTIFICAZIONE", "Certificazione iniziale"), ("SORVEGLIANZA", "Sorveglianza"),
         ("RINNOVO", "Rinnovo"), ("CLIENTE", "Audit del cliente"), ("AUTORITA", "Ispezione di un'autorità"),
-        ("SPECIALE", "Audit speciale / straordinario"),
+        ("SPECIALE", "Audit speciale / straordinario"), ("SELF_LPT", "Self Audit LPT"),
     ]
+    # Audit interno del reparto LPT: checklist e verbale in PDF, rilievi trascritti. Stesso fascicolo
+    # e stesso calendario degli audit esterni, ma è 1P: pagine e conteggi degli enti lo escludono.
+    TIPO_SELF = "SELF_LPT"
     STATO_PIANIFICATO = "PIANIFICATO"
     STATO_SVOLTO = "SVOLTO"
     STATO_CHIUSO = "CHIUSO"
@@ -1368,7 +1477,7 @@ class AuditEsterno(models.Model):
         verbose_name_plural = "Audit esterni"
 
     def __str__(self) -> str:
-        return f"{self.get_tipo_display()} {self.ente} {self.periodo}"
+        return f"{self.titolo} {self.periodo}"
 
     def clean(self):
         if self.data_fine and self.data_inizio and self.data_fine < self.data_inizio:
@@ -1376,8 +1485,16 @@ class AuditEsterno(models.Model):
 
     @property
     def parte(self) -> str:
-        """2P = audit del cliente, 3P = ente di certificazione o autorità."""
-        return "2P" if self.tipo == "CLIENTE" else "3P"
+        """1P = Self Audit LPT, 2P = audit del cliente, 3P = ente di certificazione o autorità."""
+        return "1P" if self.is_self else "2P" if self.tipo == "CLIENTE" else "3P"
+
+    @property
+    def is_self(self) -> bool:
+        return self.tipo == self.TIPO_SELF
+
+    @property
+    def titolo(self) -> str:
+        return self.get_tipo_display() if self.is_self else f"{self.get_tipo_display()} {self.ente}"
 
     @property
     def periodo(self) -> str:

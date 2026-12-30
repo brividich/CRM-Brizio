@@ -14,6 +14,42 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Il pulsante compare solo se almeno un asset è collocato e a chi può aprire la mappa; rispetta l'ambito del ruolo.
 - File: `assets/services/mappa_elenco.py`, `assets/views/asset_crud.py`, `asset_list.html`, `assets/js/mappa_elenco.js`, `assets/css/mappa_elenco.css`, guide. Nessuna migrazione; serve `collectstatic`. Test: `assets/tests_mappa_elenco.py`.
 
+### Portale: avviso quando c'è un aggiornamento in corso (30/12/2026)
+- **Popup sulle pagine aperte** (`core/static/core/js/hub-aggiornamento.js`): «Tra poco il portale si aggiorna» prima delle migrazioni, «Aggiornamento in corso» durante il riavvio, «Portale aggiornato» alla fine, con versione e «Cosa cambia». La pagina non si ricarica da sola: quello che si stava scrivendo resta.
+- **Pagina statica per chi arriva durante il riavvio** (`core/static/core/aggiornamento/pagina.html`), servita da IIS con la regola `AvvisoAggiornamento` di `web.config`; si apre da sola la pagina chiesta appena il portale risponde.
+- **Setup Wizard** (`deployment/setup_wizard.py`): Promuovi Release e Applica Hotfix accendono e spengono l'avviso, aspettano che il portale risponda e aggiungono la regola a `web.config` con una copia. «Cosa cambia» sono i titoli nuovi del CHANGELOG, esclusi quelli su sicurezza e lavori interni perché il file si legge senza login.
+- «Controllo dopo il deploy» non confronta `stato.json`, che il wizard riscrive (`monitoring/controllo_deploy.py`).
+- Nessuna migrazione; al deploy `collectstatic` e `SetupWizard.exe` nuovo. Test: `core/test_wizard_avviso_aggiornamento.py`.
+
+### Anagrafica: i collaboratori esterni non sono mai candidati (30/12/2026)
+- **Chi non ha matricola (amministratore delegato, RSPP esterno, consulenti) non compare più** tra i candidati e nelle tendine di corsi, edizioni, assegnazioni, qualifiche, visite mediche, DPI, competenze e Refresh procedure. Regola unica `anagrafica/services/in_forza.py` (`mai_candidati_ids`) e `core/persone_tendine.py` (`utenti_candidabili`).
+- **Nessun obbligo, scadenza o sollecito** per loro (`services/requisiti.py`, scadenzari, promemoria, report di sicurezza). Iscrizioni e assegnazioni ai corsi li rifiutano anche dal server.
+- **Assegnazioni e-learning mai iniziate**: diventano «Esonerato» alla prima sincronizzazione (`services/elearning_assegnazioni.py`).
+- Restano in anagrafica, con scheda, documenti, storico, organigramma, ruoli e account.
+- Guide aggiornate. Nessuna migrazione né `collectstatic`. Test: `anagrafica/tests_esterni_mai_candidati.py`.
+
+### Bot Telegram: domande preimpostate nel gruppo (30/12/2026)
+- **Domande al bot**: nel gruppo Telegram del portale si scrive `/menu` (o `/asset`, `/checklist`, `/soc`, `/backup`) e si tocca un pulsante; la risposta arriva entro un minuto: stato degli asset critici, allarmi e ritardi della checklist chiusura, alert SOC aperti per gravità e letture dei dati non riuscite, backup (controlli della Centrale, Veeam a 7 giorni) e lavori pianificati in ritardo. Solo lettura, solo nel gruppo del `.env` (chat private e altri gruppi ignorati), domande più vecchie di 10 minuti lette senza risposta, codici e conteggi senza IP né nomi; ogni domanda nel registro attività (`telegram_domanda`). Nuovo `core/telegram_bot.py`, task `core.tasks.run_telegram_domande`, schedule `core_telegram_domande` ogni minuto (`automazioni/schedules.py`, `docs/AUTOMAZIONI.md`): legge con `getUpdates`, niente webhook e nessuna pagina aperta da internet.
+- **Interruttore «Risposte alle domande nel gruppo»** in Asset critici › Impostazioni, spento di serie (`SiteConfig` `telegram.domande_attive`, nessuna migrazione); accenderlo registra i comandi nel menu «/» di Telegram (`contatori/views_sorveglianza.py`, `contatori/templates/contatori/sorveglianza.html`).
+- `core/telegram.py`: nuovo `chiama(metodo, dati)` per i metodi della Bot API; `invia` accetta pulsanti sotto il messaggio. Test `core/tests_telegram_bot.py`, `contatori/tests_switch_rete.py`. Guide: `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`, `docs/moduli/contatori.md`.
+- Dopo il deploy: `setup_q_schedules` e riavvio del qcluster, poi accendere l'interruttore.
+
+### Ticket: data dell'intervento in «Risolvi» (30/12/2026)
+- **«Data intervento»** nel pannello «Risolvi» (`tickets/gestione_detail.html`): giorno e ora in cui il problema è stato risolto, se diversi da quando si chiude il ticket. Vuoto = adesso, mai futura. Vale come data di risoluzione nel ticket e nei report; la conversazione riporta il giorno del lavoro (`services/lavorazione.py`).
+- **Chiusura automatica** (`services/stato.py`): i giorni partono da quando il ticket viene segnato risolto, anche con una data d'intervento passata.
+- Nessuna migrazione, nessun `collectstatic`. Test: `tickets/tests_lavorazione.py`.
+
+## 1.42.0 - 2026-12-30
+
+### Release: versione 1.42.0
+- Bump di versione 1.41.0 → 1.42.0 con `tools/bump_version.py`. Il tag `prod-v1.42.0` va messo al deploy.
+
+### Audit: CAR e Self Audit LPT si decidono in Impostazioni (30/12/2026)
+- **Impostazioni degli audit a schede** (`sistema_gestione/impostazioni_views.py`): «CAR» con i termini di contenimento, analisi e chiusura, la decorrenza e quando si apre la CAR, generali o per singolo cliente; «Chi fa cosa» con ruoli dell'organigramma, ruoli del portale o persone; «Deleghe» con date e revoca. Senza scelte vale la MT CN 11 e i permessi di oggi.
+- **CAR**: termine e data del contenimento, regola applicata in vista, approvazione, proroga e chiusura affidabili a persone diverse, solleciti e Scadenzario anche sul contenimento. Cambiare una regola non sposta le CAR aperte.
+- **Self Audit LPT** in «Audit interni»: pianificazione e ricorrenza, checklist e verbale PDF, rilievi nel MOD.174, chiusura con CAR approvate. Fuori dai conteggi di clienti ed enti.
+- Migrazione `sistema_gestione` 0030; nessun `collectstatic`. Test: `sistema_gestione/tests_car_self_audit.py`.
+
 ### Audit: i requisiti cambiati nel MOD.133 vanno riverificati (29/12/2026)
 - **«Checklist audit» su ogni riga del MOD.133** (specifica in validità): collega il requisito alla domanda della checklist, o crea la domanda che manca in una nuova revisione da attivare (`sistema_gestione/requisiti_views.py`, `services/requisiti.py`).
 - **«Da riverificare»** in checklist, preparazione, scheda audit e verifica, finché un audit si chiude con un esito; la riga del MOD.133 mostra poi audit ed esito. Nessuna voce nel MOD.174.

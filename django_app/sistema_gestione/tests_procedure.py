@@ -101,6 +101,7 @@ class ProcedureTests(AuditBase):
         c.approvata_il=timezone.now()
         self.assertFalse(procedure.problemi_chiusura_car(c,self.direzione))
 
+    @patch("sistema_gestione.views._has_perm",new=lambda _r,_c:True)
     @patch("sistema_gestione.procedure_views._has_perm",return_value=True)
     def test_car_chiusura_aggiorna_registro_e_blocca_modifiche(self,_perm):
         c=self.car(causa="Causa",contenimento="Contenimento",azione="Azione",analizzata_il=date(2026,2,15),evidenza_attuazione="Prova",evidenza_efficacia="Ricontrollo",approvata_il=timezone.now())
@@ -114,6 +115,7 @@ class ProcedureTests(AuditBase):
         c=self.car();response=views.car(_request(self.user,data={"azione":"proroga","versione":"0","proroga_al":"2027-01-01","motivo":"Motivo"}),c.registro_id)
         self.assertEqual(response.status_code,403);c.refresh_from_db();self.assertIsNone(c.proroga_al)
 
+    @patch("sistema_gestione.views._has_perm",new=lambda _r,_c:True)
     @patch("sistema_gestione.procedure_views._has_perm",return_value=True)
     def test_proroga_approvata_allinea_registro(self,_perm):
         c=self.car();views.car(_request(self.direzione,data={"azione":"proroga","versione":"0","proroga_al":"2027-01-01","motivo":"Fornitura ripianificata"}),c.registro_id)
@@ -201,6 +203,7 @@ class ProcedureTests(AuditBase):
         self.assertEqual(views.kpi(_request(self.user,method="get")).status_code,403)
         self.assertEqual(views.car(_request(self.user,method="get"),1).status_code,403)
 
+    @patch("sistema_gestione.views._has_perm",new=lambda _r,_c:True)
     @patch("sistema_gestione.procedure_views._has_perm",return_value=True)
     def test_chiusura_car_aggiorna_efficacia_audit(self,_perm):
         from .models import AuditEsito

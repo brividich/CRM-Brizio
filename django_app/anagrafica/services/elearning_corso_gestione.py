@@ -370,8 +370,9 @@ def persone_assegnabili(corso) -> list[dict]:
     from ..models import DipendenteAnagraficaAziendale
     from ..models_formazione import TrainingAssignment
 
-    attivi = list(DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=True)
-                  .values_list("legacy_anagrafica_id", flat=True))
+    from .esterni import togli_esterni
+    attivi = togli_esterni(DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=True)
+                           .values_list("legacy_anagrafica_id", flat=True))
     anag, azi = _anagrafica(attivi), _aziendale(attivi)
     # Escluso solo chi ha già un'assegnazione aperta: chi ha completato (o è stato esonerato) un ciclo
     # precedente resta assegnabile per il rinnovo.
@@ -410,8 +411,9 @@ def persone_iscrivibili(sessione, *, con_iscritti: bool = False) -> list[dict]:
     from ..models_formazione import TrainingAssignment, TrainingEmployeeRecord, TrainingEnrollment
 
     corso = sessione.corso
-    attivi = list(DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=True)
-                  .values_list("legacy_anagrafica_id", flat=True))
+    from .esterni import togli_esterni
+    attivi = togli_esterni(DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=True)
+                           .values_list("legacy_anagrafica_id", flat=True))
     anag, azi = _anagrafica(attivi), _aziendale(attivi)
     iscritti = set(TrainingEnrollment.objects.filter(sessione=sessione).values_list("legacy_anagrafica_id", flat=True))
     assegnati = set(TrainingAssignment.objects.filter(corso=corso).exclude(stato__in=("COMPLETATO", "ESONERATO"))

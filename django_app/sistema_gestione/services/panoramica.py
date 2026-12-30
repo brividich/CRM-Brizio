@@ -63,7 +63,7 @@ def _certificazioni(oggi) -> list[dict]:
     for a in AuditEsterno.objects.filter(vicini, stato=AuditEsterno.STATO_PIANIFICATO,
                                          data_inizio__lte=oggi + timedelta(days=GIORNI_VICINI)):
         url = reverse("sistema_gestione:esterni_audit", args=[a.pk])
-        voci.append(_voce(BASSA, f"{a.get_tipo_display()}: {a.ente}", url, "Prepara",
+        voci.append(_voce(BASSA, a.titolo if a.is_self else f"{a.get_tipo_display()}: {a.ente}", url, "Prepara",
                           a.data_limite, "Data da definire" if a.data_da_definire else ""))
     senza_copia = [c for c in Certificazione.objects.filter(attiva=True).prefetch_related("documenti")
                    if c.documento_corrente is None]

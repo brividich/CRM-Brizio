@@ -765,7 +765,9 @@ SEZIONI: list[dict] = [
                 "pulsante «Apri Asset critici». «Avvisi anche su Telegram» (Impostazioni, spento di default) manda anche un "
                 "messaggio breve nel gruppo Telegram: solo codice asset, tipo e stato, mai IP o nomi; il bot non legge risposte. "
                 "Token e chat stanno nel .env del server (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID); «Prova invio» manda un messaggio "
-                "di prova. Serve l'uscita del firewall verso api.telegram.org.",
+                "di prova. Serve l'uscita del firewall verso api.telegram.org. «Risposte alle domande nel gruppo» (spento di default): nel "
+                "gruppo si scrive /menu e si tocca un pulsante (Asset critici, Checklist, SOC, Backup e server); il bot risponde "
+                "entro un minuto, solo in quel gruppo e solo in lettura, con codici, stati e conteggi.",
                 "Prova automatica (Impostazioni, attiva): il primo giorno feriale del mese, dalle 9, parte da sola (dal mese dopo la "
                 "messa in funzione). Se nessuno conferma entro 24 ore (Impostazioni › «sollecito dopo») parte l'email «Prova "
                 "dell'allarme NON confermata» a destinatari e secondo livello: è la prova documentata che gli avvisi arrivano.",

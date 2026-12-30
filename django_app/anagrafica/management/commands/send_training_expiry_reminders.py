@@ -46,7 +46,7 @@ class Command(BaseCommand):
 
         from anagrafica.models_formazione import TrainingDeadline
         from anagrafica.scadenze_soglie import GIORNI_PREAVVISO
-        from anagrafica.services.in_forza import cessati_ids
+        from anagrafica.services.in_forza import mai_candidati_ids
 
         today = timezone.localdate()
         days = max(1, int(options.get("days") or GIORNI_PREAVVISO))
@@ -55,7 +55,7 @@ class Command(BaseCommand):
 
         # Stato dalle date rispetto a oggi, non dallo stato salvato nella cache (che vale
         # solo se il ricalcolo notturno è girato); cessati esclusi con la regola canonica.
-        cessati = cessati_ids(today)
+        cessati = mai_candidati_ids(today)
         base = [d for d in TrainingDeadline.objects.filter(is_required=True, data_scadenza__isnull=False)
                 .select_related("corso").order_by("data_scadenza")
                 if d.legacy_anagrafica_id not in cessati]

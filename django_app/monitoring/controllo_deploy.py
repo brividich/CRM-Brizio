@@ -128,6 +128,9 @@ def _impronta(percorso: Path) -> str:
     return h.hexdigest()
 
 
+STATICO_DEL_WIZARD = "core/aggiornamento/stato.json"
+
+
 def controlla_static() -> dict:
     from django.contrib.staticfiles import finders
 
@@ -149,6 +152,8 @@ def controlla_static() -> dict:
             copia = radice / percorso
             if not copia.is_file():
                 mancanti.append(percorso)
+            elif percorso.replace("\\", "/") == STATICO_DEL_WIZARD:
+                continue  # lo riscrive il Setup Wizard a ogni aggiornamento
             elif sorgente.stat().st_size != copia.stat().st_size or (
                     sorgente.stat().st_mtime > copia.stat().st_mtime and _impronta(sorgente) != _impronta(copia)):
                 diversi.append(percorso)

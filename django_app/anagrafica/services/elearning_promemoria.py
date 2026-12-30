@@ -64,12 +64,12 @@ def voci_aperte() -> list[Voce]:
     """Assegnazioni aperte con scadenza, su corsi pubblicati, non completate, di non cessati."""
     from ..models_formazione import TrainingAssignment, TrainingElearningEnrollment
     from .elearning_fruizione import filtro_pubblicati
-    from .organigramma_albero import cessati_legacy_ids
+    from .in_forza import mai_candidati_ids
 
     pubblicati = filtro_pubblicati("corso__")
     completati = set(TrainingElearningEnrollment.objects.filter(stato="COMPLETATO", **pubblicati)
                      .values_list("corso_id", "legacy_anagrafica_id", "ciclo"))
-    cessati = cessati_legacy_ids()
+    cessati = mai_candidati_ids()
     aperte = list(TrainingAssignment.objects
                   .filter(stato__in=["ASSEGNATO", "IN_CORSO", "SCADUTO"], due_date__isnull=False, **pubblicati)
                   .select_related("corso").order_by("due_date", "pk"))

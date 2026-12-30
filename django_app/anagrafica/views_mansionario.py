@@ -203,7 +203,9 @@ def _persone_in_forza() -> dict[int, dict]:
     from core.persone_tendine import cessati_anagrafica_ids
 
     # In forza = account attivo E rapporto non cessato (data_cessazione vuota).
-    cessati = cessati_anagrafica_ids()
+    from .services.esterni import esterni_ids
+
+    cessati = cessati_anagrafica_ids() | esterni_ids()  # niente collaboratori esterni
     out = {int(r["id"]): {"id": int(r["id"]), "nome": naming.nome_completo(r.get("nome"), r.get("cognome")),
                           "reparto": "", "area": "", "ruoli": set()}
            for r in fetch_anagrafica_rows(deduplicate=True)

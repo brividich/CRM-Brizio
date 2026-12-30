@@ -21,7 +21,7 @@ def anteprima(oggi=None) -> dict:
     if not voci:
         return {"righe": [], "persone": 0, "obblighi": 0, "da_fare": 0}
     ctx = requisiti.ambito(oggi)
-    persone = {p.id: p for p in ctx._tutti() if p.in_forza_al(ctx.today)}
+    persone = {p.id: p for p in ctx._tutti() if p.in_forza_al(ctx.today) and not p.esterno}
     in_lista: dict[int, set[int]] = {}
     for lid, mansione_id in AbilitazioneMacchina.objects.filter(
             in_lista=True, competenza_id__in={v.mansione_id for v in voci}).values_list("legacy_anagrafica_id", "competenza_id"):

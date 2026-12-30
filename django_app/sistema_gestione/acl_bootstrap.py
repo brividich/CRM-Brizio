@@ -26,7 +26,8 @@ MODULE = "sistema_gestione"
 # v11: avvio guidato, collegamenti ai processi, indicatori automatici.
 # v12: documenti PDF nel fascicolo degli audit interni ed esterni.
 # v13: checklist per argomento o cliente, con Excel.
-_BOOTSTRAP_CACHE_KEY = "sistema_gestione_acl_bootstrap_v14"
+# v15: impostazioni a schede, incarichi e Self Audit LPT.
+_BOOTSTRAP_CACHE_KEY = "sistema_gestione_acl_bootstrap_v15"
 
 PERM_VIEW = "sistema_gestione.modulo.view"
 PERM_SOA_VIEW = "sistema_gestione.soa.view"
@@ -145,6 +146,14 @@ _ROUTE_BINDINGS = {
     "sistema_gestione:programma_ciclo": PERM_AUDIT_VIEW,
     "sistema_gestione:audit_calendario": PERM_AUDIT_VIEW,
     "sistema_gestione:audit_impostazioni": "sistema_gestione.impostazioni.manage",
+    "sistema_gestione:audit_impostazioni_regola_nuova": "sistema_gestione.impostazioni.manage",
+    "sistema_gestione:audit_impostazioni_regola": "sistema_gestione.impostazioni.manage",
+    "sistema_gestione:audit_impostazioni_regola_elimina": "sistema_gestione.impostazioni.manage",
+    "sistema_gestione:audit_impostazioni_delega_revoca": "sistema_gestione.impostazioni.manage",
+    # Self Audit LPT e rilievi di clienti ed enti: chi agisce si sceglie nelle Impostazioni
+    # (services/incarichi) e può non avere la consultazione degli audit. Il controllo è nelle viste.
+    "sistema_gestione:self_audit_elenco": PERM_AUDIT_MIEI,
+    "sistema_gestione:self_audit_nuovo": PERM_AUDIT_MIEI,
     "sistema_gestione:programma_rifiuta": PERM_AUDIT_APPROVA,
     "sistema_gestione:audit_approva_deroga": PERM_AUDIT_APPROVA,
     "sistema_gestione:audit_annulla": PERM_AUDIT_EDIT,
@@ -179,24 +188,24 @@ _ROUTE_BINDINGS = {
     "sistema_gestione:audit_index": PERM_AUDIT_VIEW,
     "sistema_gestione:auditor_elenco": PERM_AUDIT_VIEW,
     "sistema_gestione:esterni_elenco": PERM_AUDIT_VIEW,
-    "sistema_gestione:esterni_audit": PERM_AUDIT_VIEW,
-    "sistema_gestione:esterni_rapporto": PERM_AUDIT_VIEW,
+    "sistema_gestione:esterni_audit": PERM_AUDIT_MIEI,
+    "sistema_gestione:esterni_rapporto": PERM_AUDIT_MIEI,
     "sistema_gestione:esterni_certificazione_nuova": PERM_AUDIT_EDIT,
     "sistema_gestione:esterni_certificazione": PERM_AUDIT_EDIT,
     "sistema_gestione:esterni_certificazione_scheda": PERM_AUDIT_VIEW,
     "sistema_gestione:esterni_certificazione_documento": PERM_AUDIT_VIEW,
     "sistema_gestione:esterni_certificazione_documento_carica": PERM_AUDIT_EDIT,
     "sistema_gestione:esterni_audit_nuovo": PERM_AUDIT_EDIT,
-    "sistema_gestione:esterni_audit_modifica": PERM_AUDIT_EDIT,
-    "sistema_gestione:esterni_rilievo": PERM_AUDIT_EDIT,
-    "sistema_gestione:esterni_rapporto_carica": PERM_AUDIT_EDIT,
-    "sistema_gestione:esterni_chiudi": PERM_AUDIT_EDIT,
+    "sistema_gestione:esterni_audit_modifica": PERM_AUDIT_MIEI,
+    "sistema_gestione:esterni_rilievo": PERM_AUDIT_MIEI,
+    "sistema_gestione:esterni_rapporto_carica": PERM_AUDIT_MIEI,
+    "sistema_gestione:esterni_chiudi": PERM_AUDIT_MIEI,
     "sistema_gestione:esterni_preparazione_export": PERM_AUDIT_VIEW,
     "sistema_gestione:esterni_piano_export": PERM_AUDIT_VIEW,
     "sistema_gestione:esterni_piano_inviato": PERM_AUDIT_EDIT,
-    "sistema_gestione:esterni_documento": PERM_AUDIT_VIEW,
-    "sistema_gestione:esterni_documento_carica": PERM_AUDIT_EDIT,
-    "sistema_gestione:esterni_documento_rimuovi": PERM_AUDIT_EDIT,
+    "sistema_gestione:esterni_documento": PERM_AUDIT_MIEI,
+    "sistema_gestione:esterni_documento_carica": PERM_AUDIT_MIEI,
+    "sistema_gestione:esterni_documento_rimuovi": PERM_AUDIT_MIEI,
     # Audit interni: caricano anche gli auditor del team, controllati nella vista.
     "sistema_gestione:audit_documento": PERM_AUDIT_VIEW,
     "sistema_gestione:audit_documento_carica": PERM_AUDIT_VIEW,

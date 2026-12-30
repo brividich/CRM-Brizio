@@ -150,3 +150,11 @@ def run_manutenzione_server(origine: str = "pianificato") -> dict:
     from core import manutenzione_server
 
     return manutenzione_server.esegui(applica=True, origine=origine)
+
+
+@un_solo_alla_volta("telegram_domande", 120, "Domande al bot Telegram")
+def run_telegram_domande() -> dict:
+    """Risposte alle domande preimpostate nel gruppo Telegram (``core.telegram_bot``). No-op se spento o senza token."""
+    from core.telegram_bot import giro
+
+    return giro()

@@ -202,6 +202,23 @@ GUIDA = {
             ],
         },
         {
+            "id": "avviso-aggiornamento",
+            "titolo": "Avviso di aggiornamento agli utenti",
+            "blocchi": [
+                ("p", "Quando il Setup Wizard promuove una release o applica un hotfix, chi ha il portale aperto vede un popup con la "
+                      "versione. Non c'è niente da accendere."),
+                ("def", [
+                    ("Tra poco il portale si aggiorna", "prima delle migrazioni, solo con Promuovi Release: si può continuare a lavorare, ma conviene salvare."),
+                    ("Aggiornamento in corso", "durante il riavvio. Chi apre una pagina in quel momento trova una pagina di attesa, che "
+                     "apre da sola quella chiesta appena il portale risponde."),
+                    ("Portale aggiornato", "«Continua» lascia la pagina com'è, «Ricarica la pagina» passa alla versione nuova."),
+                    ("Cosa cambia", "i titoli nuovi del CHANGELOG, al massimo 6. Restano fuori quelli su sicurezza, accessi e lavori interni."),
+                ]),
+                ("p", "Se il wizard si interrompe a metà, dopo 15 minuti l'avviso non blocca più nessuno. Per toglierlo subito si cancella "
+                      "static\\core\\aggiornamento\\in_corso.html sul server."),
+            ],
+        },
+        {
             "id": "controllo-dopo-deploy",
             "titolo": "Controllo dopo il deploy",
             "blocchi": [

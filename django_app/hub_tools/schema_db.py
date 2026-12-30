@@ -69,7 +69,8 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
                          "del rischio MOD.165 (sistema_gestione_rischiominaccia, _scenariorischioot); regole reparto → processo "
                          "(sistema_gestione_regolaprocesso, _assegnazioneprocesso) e indicatori mensili "
                          "(sistema_gestione_indicatoresgi, _misuraindicatore); requisiti MOD.133 da riverificare in audit "
-                         "(sistema_gestione_requisitodariverificare)"),
+                         "(sistema_gestione_requisitodariverificare); termini delle CAR per cliente "
+                         "(sistema_gestione_regolacar), incarichi e deleghe (sistema_gestione_incaricoaudit, _delegaincarico)"),
     "gestione_specifiche": ("Qualità", "#4d7c0f", "Specifiche cliente, MOD.133 e tabelle del Registro OFI / NC "
                             "(il modulo con dashboard e viste è registro_ofi)"),
     "suggestion_corner": ("Qualità", "#65a30d", "Segnalazioni di miglioramento PDCA"),
@@ -256,6 +257,13 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "Security Center → scheda alert («Proponi la soluzione»), ticket («Proponi con l'AI»), pannello CVE e Patch e protezione («Spiega con l'AI»). Cache in security_securityexternalfeedcache (feed «web», 24 h), registro security_securityaiinteractionlog (web_ricerca, web_pagina). Codice security.services.ricerca_web.",
         "config": "Impostazioni › «Ricerca sul web per l'AI» in /soc/impostazioni/ (interruttore spento di serie, altri siti ammessi, indirizzo SearXNG); accesso HTTPS in uscita dal server del portale verso i siti ammessi.",
         "controllo": "SOC › Configurazione › registro AI (azioni web_ricerca e web_pagina con esito ed errore).",
+    },
+    {
+        "nome": "Telegram (bot del gruppo del portale)",
+        "cosa": "Avvisi brevi nel gruppo Telegram (asset critici, checklist, SOC) e risposte alle domande preimpostate scritte nel gruppo (/menu). È sempre il server a chiamare api.telegram.org: niente webhook, nessuna pagina aperta da internet. I testi escono dall'azienda: codici, stati e conteggi, IP mascherati, mai nomi di persone.",
+        "chi": "Asset critici (avvisi, «Prova invio», «Risposte alle domande nel gruppo»), Checklist chiusura (ALLARME), SOC (letture ferme, ondate WatchGuard); core/telegram.py e core/telegram_bot.py.",
+        "config": "TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (vuoti = spento), HTTPS_PROXY se serve; lavoro pianificato core_telegram_domande (ogni minuto); uscita HTTPS verso api.telegram.org e radice Go Daddy G2 nell'archivio certificati del server.",
+        "controllo": "Asset critici › Impostazioni › «Prova invio»: URLError = rete o certificato (CERTIFICATE_VERIFY_FAILED = radice mancante), HTTP 401/404 = token, HTTP 400 = chat.",
     },
     {
         "nome": "Active Directory (LDAP)",

@@ -19,6 +19,7 @@ from core.excel_export import make_xlsx_response
 from .acl_bootstrap import PERM_AUDIT_EDIT, PERM_AUDIT_VIEW
 from .esterni_forms import (
     AuditEsternoForm,
+    AuditSelfForm,
     CertificatoDocumentoForm,
     CertificazioneForm,
     DocumentoAuditForm,
@@ -28,6 +29,7 @@ from .esterni_forms import (
 from .fascicolo_views import documenti_attivi
 from .models import AuditEsterno, Certificazione, CertificazioneDocumento, Processo
 from .services import audit_esterni as service
+from .services import incarichi
 from .services.qualifiche import copertura_qualifiche
 from .views import MODULE, _has_perm, _nega
 
@@ -36,11 +38,40 @@ def _deny(request):
     return _nega(request, "Non hai i permessi richiesti per le certificazioni e gli audit esterni.")
 
 
+# Chi può cosa. Sul Self Audit LPT decidono gli incarichi delle Impostazioni; sugli audit di clienti
+# ed enti il permesso «prepara», tranne la trascrizione dei rilievi che ha un incarico suo.
+
+def vede_self(request) -> bool:
+    return _has_perm(request, PERM_AUDIT_VIEW) or incarichi.puo_una(request, incarichi.SELF)
+
+
+def puo_consultare(request, audit) -> bool:
+    if _has_perm(request, PERM_AUDIT_VIEW):
+        return True
+    return incarichi.puo_una(request, incarichi.SELF if audit.is_self else ("RILIEVI_ESTERNI",))
+
+
+def puo_modificare(request, audit) -> bool:
+    return incarichi.puo(request, "SELF_GESTIONE") if audit.is_self else _has_perm(request, PERM_AUDIT_EDIT)
+
+
+def puo_documenti(request, audit) -> bool:
+    return incarichi.puo(request, "SELF_DOCUMENTI") if audit.is_self else _has_perm(request, PERM_AUDIT_EDIT)
+
+
+def puo_rilievi(request, audit) -> bool:
+    return incarichi.puo(request, "SELF_RILIEVI" if audit.is_self else "RILIEVI_ESTERNI")
+
+
+def puo_chiudere(request, audit) -> bool:
+    return incarichi.puo(request, "SELF_CHIUDE") if audit.is_self else _has_perm(request, PERM_AUDIT_EDIT)
+
+
 @login_required
 def elenco(request):
     if not _has_perm(request, PERM_AUDIT_VIEW):
         return _deny(request)
-    audit_list = list(AuditEsterno.objects.select_related("certificazione"))
+    audit_list = list(AuditEsterno.objects.exclude(tipo=AuditEsterno.TIPO_SELF).select_related("certificazione"))
     for a in audit_list:
         a.n_rilievi = service.rilievi(a).count()
         a.n_nc_aperte = service.nc_aperte(a)
@@ -171,21 +202,27 @@ def certificazione_documento(request, pk: int, documento_pk: int):
 
 @login_required
 @transaction.atomic
-def audit_modifica(request, pk: int | None = None):
-    if not _has_perm(request, PERM_AUDIT_EDIT):
-        return _deny(request)
+def audit_modifica(request, pk: int | None = None, self_lpt: bool = False):
     oggetto = get_object_or_404(AuditEsterno, pk=pk) if pk else None
+    self_lpt = oggetto.is_self if oggetto else self_lpt
+    if not puo_modificare(request, oggetto or AuditEsterno(tipo=AuditEsterno.TIPO_SELF if self_lpt else "CLIENTE")):
+        return _deny(request)
+    if self_lpt and oggetto and oggetto.stato == AuditEsterno.STATO_CHIUSO:
+        messages.error(request, "Il Self Audit è chiuso: non si modifica.")
+        return redirect("sistema_gestione:esterni_audit", pk=pk)
     iniziale = {}
     # «Pianifica» dal calendario: il prossimo audit della serie, con i dati di quello precedente.
     da_audit = request.GET.get("da_audit", "")
     precedente = (AuditEsterno.objects.filter(pk=int(da_audit)).first()
                   if oggetto is None and da_audit.isdigit() else None)
+    if precedente and precedente.is_self != self_lpt:
+        precedente = None
     if precedente:
         iniziale = {c: getattr(precedente, c) for c in (
             "tipo", "certificazione", "ente", "ricorrenza_mesi", "en9100", "iso45001", "iso14001", "iso27001",
             "pdr125", "altre_norme", "ambito")}
         iniziale["mese_previsto"] = request.GET.get("mese", "")[:7]
-    elif oggetto is None and request.GET.get("certificazione", "").isdigit():
+    elif oggetto is None and not self_lpt and request.GET.get("certificazione", "").isdigit():
         cert = Certificazione.objects.filter(pk=int(request.GET["certificazione"])).first()
         if cert:
             iniziale = {"certificazione": cert, "ente": cert.ente, "tipo": "SORVEGLIANZA",
@@ -193,7 +230,8 @@ def audit_modifica(request, pk: int | None = None):
                         **{campo: True for campo, norma in (("en9100", "EN9100"), ("iso45001", "ISO45001"),
                                                             ("iso14001", "ISO14001"), ("iso27001", "ISO27001"),
                                                             ("pdr125", "PDR125")) if cert.norma == norma}}
-    form = AuditEsternoForm(request.POST or None, instance=oggetto, initial=iniziale)
+    classe = AuditSelfForm if self_lpt else AuditEsternoForm
+    form = classe(request.POST or None, instance=oggetto, initial=iniziale)
     if request.method == "POST" and form.is_valid():
         audit = form.save(commit=False)
         if audit.pk is None:
@@ -203,10 +241,25 @@ def audit_modifica(request, pk: int | None = None):
         if form.spostamento:
             audit.spostamenti.create(utente=request.user, **form.spostamento)
         log_action(request, "audit_esterno_salvato", MODULE, {"id": audit.pk}, oggetto=audit)
-        messages.success(request, "Audit esterno salvato.")
+        messages.success(request, "Self Audit salvato." if self_lpt else "Audit esterno salvato.")
         return redirect("sistema_gestione:esterni_audit", pk=audit.pk)
     return render(request, "sistema_gestione/pages/esterni_audit_form.html", {
-        "page_title": "Audit esterno", "form": form, "oggetto": oggetto})
+        "page_title": "Self Audit LPT" if self_lpt else "Audit esterno", "form": form, "oggetto": oggetto,
+        "self_lpt": self_lpt})
+
+
+@login_required
+def self_elenco(request):
+    """Self Audit LPT: pianificati, svolti e chiusi, con i rilievi nel MOD.174."""
+    if not vede_self(request):
+        return _nega(request, "I Self Audit LPT li apre chi ha un incarico nelle Impostazioni o consulta gli audit.")
+    audit_list = list(AuditEsterno.objects.filter(tipo=AuditEsterno.TIPO_SELF))
+    for a in audit_list:
+        a.n_rilievi = service.rilievi(a).count()
+        a.n_nc_aperte = service.nc_aperte(a)
+    return render(request, "sistema_gestione/pages/self_elenco.html", {
+        "page_title": "Self Audit LPT", "audit_list": audit_list,
+        "puo_creare": incarichi.puo(request, "SELF_GESTIONE")})
 
 
 def _url_controllo(link: str) -> str:
@@ -219,22 +272,29 @@ def _url_controllo(link: str) -> str:
 
 @login_required
 def audit_dettaglio(request, pk: int):
-    if not _has_perm(request, PERM_AUDIT_VIEW):
+    audit = AuditEsterno.objects.select_related("certificazione", "piano_inviato_da").filter(pk=pk).first()
+    if audit is None and _has_perm(request, PERM_AUDIT_VIEW):
+        raise Http404
+    if audit is None or not puo_consultare(request, audit):
         return _deny(request)
-    audit = get_object_or_404(AuditEsterno.objects.select_related("certificazione", "piano_inviato_da"), pk=pk)
-    puo = _has_perm(request, PERM_AUDIT_EDIT)
-    controlli = service.preparazione(audit) if audit.stato == AuditEsterno.STATO_PIANIFICATO else []
+    aperto = audit.stato != AuditEsterno.STATO_CHIUSO
+    # La preparazione guarda ciò che chiederà l'ente: per il Self Audit LPT non serve.
+    controlli = service.preparazione(audit) if audit.stato == AuditEsterno.STATO_PIANIFICATO and not audit.is_self else []
     for c in controlli:
         c["url"] = _url_controllo(c["link"])
     return render(request, "sistema_gestione/pages/esterni_audit_dettaglio.html", {
-        "page_title": str(audit), "audit": audit, "rilievi": service.rilievi(audit),
+        "page_title": str(audit), "audit": audit,
+        "rilievi": service.rilievi(audit).select_related("responsabile", "car_procedurale"),
         "controlli": controlli, "esito_preparazione": service.esito_preparazione(controlli) if controlli else "",
         "piano_da_inviare": service.piano_da_inviare(audit), "oggi": timezone.localdate(),
         "processi_catalogo": Processo.objects.filter(attivo=True).order_by("codice"),
-        "puo_modificare": puo and audit.stato != AuditEsterno.STATO_CHIUSO,
+        "puo_modificare": aperto and puo_modificare(request, audit),
+        "puo_documenti": aperto and puo_documenti(request, audit),
+        "puo_rilievi": aperto and puo_rilievi(request, audit),
+        "puo_chiudere": aperto and puo_chiudere(request, audit),
         "problemi_chiusura": service.problemi_chiusura(audit),
-        "rilievo_form": RilievoEsternoForm(initial={"data_richiesta": audit.risposta_entro}),
-        "rapporto_form": RapportoEsternoForm(),
+        "rilievo_form": RilievoEsternoForm(initial={"data_richiesta": audit.risposta_entro}, audit=audit),
+        "rapporto_form": RapportoEsternoForm(self_lpt=audit.is_self),
         "documenti": documenti_attivi(audit), "documento_form": DocumentoAuditForm(),
         "spostamenti": audit.spostamenti.select_related("utente"),
     })
@@ -244,16 +304,16 @@ def audit_dettaglio(request, pk: int):
 @require_POST
 @transaction.atomic
 def rilievo_aggiungi(request, pk: int):
-    if not _has_perm(request, PERM_AUDIT_EDIT):
-        return _deny(request)
     audit = get_object_or_404(AuditEsterno.objects.select_for_update(), pk=pk)
+    if not puo_rilievi(request, audit):
+        return _deny(request)
     if audit.stato == AuditEsterno.STATO_CHIUSO:
         messages.error(request, "L'audit è chiuso: non si aggiungono rilievi.")
         return redirect("sistema_gestione:esterni_audit", pk=pk)
     if audit.data_da_definire:
         messages.error(request, "Prima di registrare i rilievi indica la data dell'audit con «Modifica».")
         return redirect("sistema_gestione:esterni_audit", pk=pk)
-    form = RilievoEsternoForm(request.POST)
+    form = RilievoEsternoForm(request.POST, audit=audit)
     if not form.is_valid():
         for errori in form.errors.values():
             for e in errori:
@@ -261,16 +321,17 @@ def rilievo_aggiungi(request, pk: int):
         return redirect("sistema_gestione:esterni_audit", pk=pk)
     voce = service.crea_rilievo(audit, utente=request.user, **form.cleaned_data)
     log_action(request, "audit_esterno_rilievo", MODULE, {"audit": audit.pk, "ofi": voce.numero}, oggetto=audit)
-    messages.success(request, f"Rilievo registrato nel Registro OFI con il n. {voce.numero}.")
+    messages.success(request, f"Rilievo registrato nel Registro OFI con il n. {voce.numero}."
+                     + (" CAR aperta: entro il " + f"{voce.data_richiesta:%d/%m/%Y}." if hasattr(voce, "car_procedurale") else ""))
     return redirect("sistema_gestione:esterni_audit", pk=pk)
 
 
 @login_required
 @require_POST
 def rapporto_carica(request, pk: int):
-    if not _has_perm(request, PERM_AUDIT_EDIT):
-        return _deny(request)
     audit = get_object_or_404(AuditEsterno, pk=pk)
+    if not puo_documenti(request, audit):
+        return _deny(request)
     if audit.stato == AuditEsterno.STATO_CHIUSO:
         messages.error(request, "L'audit è chiuso: il rapporto non si sostituisce.")
         return redirect("sistema_gestione:esterni_audit", pk=pk)
@@ -296,9 +357,9 @@ def rapporto_carica(request, pk: int):
 
 @login_required
 def rapporto_scarica(request, pk: int):
-    if not _has_perm(request, PERM_AUDIT_VIEW):
-        return _deny(request)
     audit = get_object_or_404(AuditEsterno, pk=pk)
+    if not puo_consultare(request, audit):
+        return _deny(request)
     if not audit.rapporto:
         raise Http404("Rapporto non presente")
     try:
@@ -313,9 +374,12 @@ def rapporto_scarica(request, pk: int):
 @require_POST
 @transaction.atomic
 def audit_chiudi(request, pk: int):
-    if not _has_perm(request, PERM_AUDIT_EDIT):
-        return _deny(request)
     audit = get_object_or_404(AuditEsterno.objects.select_for_update(), pk=pk)
+    if not puo_chiudere(request, audit):
+        return _deny(request)
+    if audit.stato == AuditEsterno.STATO_CHIUSO:
+        messages.info(request, "L'audit è già chiuso.")
+        return redirect("sistema_gestione:esterni_audit", pk=pk)
     problemi = service.problemi_chiusura(audit)
     if problemi:
         messages.error(request, " ".join(problemi))
@@ -323,7 +387,7 @@ def audit_chiudi(request, pk: int):
         audit.stato = AuditEsterno.STATO_CHIUSO
         audit.save(update_fields=["stato", "aggiornato_il"])
         log_action(request, "audit_esterno_chiuso", MODULE, {"audit": audit.pk}, oggetto=audit)
-        messages.success(request, "Audit esterno chiuso.")
+        messages.success(request, "Self Audit chiuso." if audit.is_self else "Audit esterno chiuso.")
     return redirect("sistema_gestione:esterni_audit", pk=pk)
 
 

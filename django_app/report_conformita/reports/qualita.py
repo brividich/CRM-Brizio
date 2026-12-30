@@ -549,6 +549,7 @@ def _certificazioni_audit_esterni(params: ReportParams) -> ReportResult:
     in_vigore = list(Certificazione.objects.filter(attiva=True))
     critici = [c for c in in_vigore if c.stato in ("scaduta", "in_scadenza")]
     audit_periodo = list(AuditEsterno.objects.filter(data_inizio__range=(params.date_from, params.date_to))
+                         .exclude(tipo=AuditEsterno.TIPO_SELF)
                          .order_by("data_inizio", "pk"))
     righe = []
     n_nc = n_aperte = 0

@@ -61,10 +61,13 @@ def formazione_copertura_azione(request):
         messages.error(request, "Non hai i permessi per iscrivere o assegnare corsi.")
         return redirect(torna)
     visibili = _helpers._ambito_visibili(request)
+    from .services.esterni import esterni_ids
+
+    esterni = esterni_ids()  # mai candidati ai corsi
     scelte: dict[int, list[int]] = {}
     for grezza in request.POST.getlist("voce"):
         corso, _, persona = grezza.partition(":")
-        if corso.isdigit() and persona.isdigit() and (visibili is None or int(persona) in visibili):
+        if corso.isdigit() and persona.isdigit() and int(persona) not in esterni and (visibili is None or int(persona) in visibili):
             ids = scelte.setdefault(int(corso), [])
             if int(persona) not in ids:
                 ids.append(int(persona))

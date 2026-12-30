@@ -4,7 +4,7 @@ Eseguire come Amministratore: python setup_wizard.py [--env dev|test|prod]
 Requisiti: Python 3.11+ (tkinter incluso).
 """
 
-import ctypes, json, os, re, shlex, shutil, socket, stat, subprocess, sys, threading
+import ctypes, json, os, re, shlex, shutil, socket, stat, subprocess, sys, threading, time
 import traceback, zipfile
 from datetime import datetime
 from pathlib import Path
@@ -100,7 +100,7 @@ STEPS_RESTORE   = ["Backup e piano", "Segreti e macchina", "Esecuzione", "Comple
 # Solo dev.py e prod.py esistono; test usa prod (stesse impostazioni SQL Server).
 _SETTINGS_MAP = {"dev": "dev", "test": "prod", "prod": "prod"}
 
-_DEFAULT_APP_VERSION = "1.41.0"
+_DEFAULT_APP_VERSION = "1.42.0"
 _VERSION_FILE = Path(__file__).resolve().parents[1] / "VERSION"
 _MODULE_VERSION_ENV_KEYS = (
     "APP_VERSION_CORE",
@@ -392,6 +392,53 @@ def completa_webconfig(attuale: str, modello: str) -> tuple[str, list[str], list
     return nuovo, mancanti, aperte
 
 
+_AVVISO_REGOLA = "AvvisoAggiornamento"
+_AVVISO_CARTELLA = "static/core/aggiornamento"
+
+
+def aggiungi_avviso_webconfig(attuale: str, modello: str, ep) -> tuple[str, bool, str]:
+    """Aggiunge al `web.config` la regola che mostra la pagina «Aggiornamento in corso» durante il riavvio.
+
+    Restituisce (testo, aggiunta, motivo se non si può). La regola lavora solo finché esiste
+    `in_corso.html`. Va sempre insieme alla `location` senza cache: /static/ dura un anno nel browser
+    e la pagina di cortesia resterebbe in memoria al posto di quella chiesta.
+    """
+    import xml.etree.ElementTree as ET
+    from xml.sax.saxutils import escape
+
+    def regole(testo):
+        radice = ET.fromstring(testo.lstrip("\ufeff"))
+        return [r.get("name") for r in radice.findall("./system.webServer/rewrite/rules/rule")]
+
+    def cartelle(testo):
+        return [(x.get("path") or "").strip("/").lower() for x in ET.fromstring(testo.lstrip("\ufeff")).iter("location")]
+
+    prima = regole(attuale)
+    if _AVVISO_REGOLA in prima:
+        return attuale, False, ""
+    regola = re.search(rf'<rule name="{_AVVISO_REGOLA}".*?</rule>', modello, re.S)
+    senza_cache = re.search(rf'<location path="{_AVVISO_CARTELLA}">.*?</location>', modello, re.S)
+    if not regola or not senza_cache:
+        return attuale, False, "regola assente nel modello della release"
+    # I commenti possono contenere un </rules> di esempio: si cercano i tag solo fuori.
+    visibile = re.sub(r"<!--.*?-->", lambda m: " " * len(m.group(0)), attuale, flags=re.S)
+    if not prima or "</rules>" not in visibile:
+        return attuale, False, "manca la sezione <rewrite> (regola IpClientReale)"
+    a_capo = "\r\n" if "\r\n" in attuale else "\n"
+
+    def righe(testo):
+        return testo.replace("%%ENV_PATH%%", escape(str(ep))).replace("\r\n", "\n").replace("\n", a_capo)
+
+    fine_regole, fine = visibile.index("</rules>"), visibile.rindex("</configuration>")
+    nuovo = attuale[:fine_regole] + righe(regola.group(0)) + attuale[fine_regole:fine]
+    if _AVVISO_CARTELLA not in cartelle(attuale):
+        nuovo += "  " + righe(senza_cache.group(0)) + a_capo
+    nuovo += attuale[fine:]
+    if regole(nuovo) != prima + [_AVVISO_REGOLA] or cartelle(nuovo).count(_AVVISO_CARTELLA) != 1:
+        raise ValueError("regola dell'avviso non riconosciuta dopo l'aggiunta")
+    return nuovo, True, ""
+
+
 def aggiorna_webconfig(ep, release, scrivi) -> bool:
     """Porta in `<ambiente>\\web.config` i blocchi del modello della release, con copia del file prima."""
     percorso = Path(ep) / "web.config"
@@ -399,8 +446,12 @@ def aggiorna_webconfig(ep, release, scrivi) -> bool:
     try:
         originale = percorso.read_bytes()
         bom = originale.startswith(b"\xef\xbb\xbf")
-        testo, aggiunte, aperte = completa_webconfig(originale.decode("utf-8-sig"), modello.read_text(encoding="utf-8-sig"))
-        if aggiunte:
+        testo_modello = modello.read_text(encoding="utf-8-sig")
+        testo, aggiunte, aperte = completa_webconfig(originale.decode("utf-8-sig"), testo_modello)
+        testo, avviso, motivo = aggiungi_avviso_webconfig(testo, testo_modello, ep)
+        if motivo:
+            scrivi(f"  ⚠ web.config: pagina «Aggiornamento in corso» non attivata, {motivo}", "warn")
+        if aggiunte or avviso:
             copia = percorso.with_name(f"web.config.bak_{datetime.now():%Y%m%d_%H%M%S}")
             copia.write_bytes(originale)
             try:
@@ -408,7 +459,9 @@ def aggiorna_webconfig(ep, release, scrivi) -> bool:
             except Exception:
                 percorso.write_bytes(originale)
                 raise
-            scrivi(f"  ✓ web.config: bloccate {', '.join(aggiunte)} (copia: {copia.name})", "ok")
+            fatto = ([f"bloccate {', '.join(aggiunte)}"] if aggiunte else []) + (
+                ["attivata la pagina «Aggiornamento in corso»"] if avviso else [])
+            scrivi(f"  ✓ web.config: {'; '.join(fatto)} (copia: {copia.name})", "ok")
         elif not aperte:
             scrivi("  ✓ web.config: cartelle riservate già bloccate", "ok")
     except Exception as e:
@@ -962,6 +1015,153 @@ def _nuova_junction(link: Path, target: Path) -> None:
                            creationflags=subprocess.CREATE_NO_WINDOW)
         if r.returncode != 0:
             raise RuntimeError(f"mklink /J fallito: {(r.stderr or r.stdout).strip()}")
+
+
+# ─────────────────────────────────────────────────────────────
+# AVVISO DI AGGIORNAMENTO AGLI UTENTI
+# ─────────────────────────────────────────────────────────────
+# stato.json si legge senza login: restano fuori i titoli su sicurezza, accessi e lavori interni.
+_NOVITA_ESCLUSE = re.compile(
+    r"^(release|setup wizard|security center|soc\b|registro accessi|sicurezza|pacchetto|test\b|deploy|guida dinamica)"
+    r"|web\.config|vulnerab|sicurezza|login|password|token|permess|\bacl\b|\bcve\b|server|backup|assessment|migrazion",
+    re.I)
+
+
+def novita_della_release(changelog_attivo: str, changelog_nuovo: str) -> list[str]:
+    """Titoli `###` del CHANGELOG presenti nella release nuova e non in quella attiva, senza la data finale."""
+    def titoli(testo):
+        return [r[4:].strip() for r in testo.splitlines() if r.startswith("### ")]
+
+    vecchi = set(titoli(changelog_attivo))
+    if not vecchi:
+        return []  # senza il confronto uscirebbe tutto lo storico
+    nuovi = (t for t in titoli(changelog_nuovo) if t not in vecchi and not _NOVITA_ESCLUSE.search(t))
+    return list(dict.fromkeys(re.sub(r"\s*\(\d{1,2}/\d{1,2}/\d{4}\)\s*$", "", t) for t in nuovi))
+
+
+def attendi_portale(protocollo, porta, host, secondi=150, insieme=12) -> bool:
+    """True quando il portale risponde (qualsiasi esito sotto 500) a `insieme` richieste contemporanee.
+
+    Più richieste insieme perché IIS tiene più processi e ognuno si avvia alla prima che riceve.
+    """
+    import http.client
+    import ssl
+    from concurrent.futures import ThreadPoolExecutor
+    scadenza = time.monotonic() + secondi
+
+    def prova(_):
+        while (resta := scadenza - time.monotonic()) > 0:
+            conn = None
+            try:
+                if protocollo == "https":
+                    # Solo verso questo stesso server: il certificato è intestato al nome pubblico.
+                    conn = http.client.HTTPSConnection("127.0.0.1", porta, timeout=max(1, resta),
+                                                       context=ssl._create_unverified_context())
+                else:
+                    conn = http.client.HTTPConnection("127.0.0.1", porta, timeout=max(1, resta))
+                conn.request("GET", "/healthz", headers={"Host": host or "localhost"})
+                if conn.getresponse().status < 500:
+                    return True
+            except (OSError, http.client.HTTPException):
+                pass
+            finally:
+                if conn is not None:
+                    conn.close()
+            time.sleep(1)
+        return False
+
+    with ThreadPoolExecutor(insieme) as gruppo:
+        return all(gruppo.map(prova, range(insieme)))
+
+
+class AvvisoAggiornamento:
+    """Popup sulle pagine aperte e pagina di cortesia per chi arriva durante il riavvio.
+
+    Scrive in `<ambiente>\\static\\core\\aggiornamento`, servita da IIS anche a portale fermo.
+    Un problema qui non ferma mai il deploy.
+    """
+
+    def __init__(self, ep, scrivi):
+        self.cartella = Path(ep) / "static" / "core" / "aggiornamento"
+        self.scrivi = scrivi
+        self.dati = {}
+        self.aperto = False
+
+    def _riprova(self, azione):
+        for tentativo in range(10):  # IIS può tenere il file aperto per un attimo
+            try:
+                return azione()
+            except PermissionError:
+                if tentativo == 9:
+                    raise
+                time.sleep(0.3)
+
+    def _stato(self, stato):
+        self.cartella.mkdir(parents=True, exist_ok=True)
+        nuovo = self.cartella / "stato.json.tmp"
+        nuovo.write_text(json.dumps({"stato": stato, **self.dati}, ensure_ascii=False), encoding="utf-8")
+        self._riprova(lambda: os.replace(nuovo, self.cartella / "stato.json"))
+
+    def _prova(self, azione, fatto):
+        try:
+            azione()
+            self.scrivi(f"  ✓ {fatto}", "ok")
+        except Exception as e:
+            self.scrivi(f"  ⚠ Avviso agli utenti: {e}", "warn")
+
+    def prepara(self, versione, novita):
+        self.dati = {"id": datetime.now().strftime("%Y%m%d%H%M%S"), "versione": versione,
+                     "novita": novita[:6], "altre": max(0, len(novita) - 6)}
+        self.aperto = True
+        self._prova(lambda: self._stato("preparazione"), "Utenti avvisati: aggiornamento tra poco")
+
+    def riavvio(self):
+        self.aperto = True
+
+        def azione():
+            self._stato("riavvio")
+            shutil.copyfile(self.cartella / "pagina.html", self.cartella / "in_corso.html")
+        self._prova(azione, "Pagina «Aggiornamento in corso» accesa")
+
+    def _spegni(self, stato):
+        # Prima la pagina, poi lo stato: chi legge «finito» ricarica e deve trovare il portale.
+        try:
+            self._riprova(lambda: (self.cartella / "in_corso.html").unlink(missing_ok=True))
+        finally:
+            self._stato(stato)
+
+    def finito(self):
+        self.aperto = False
+        self._prova(lambda: self._spegni("finito"), "Avviso agli utenti spento: portale aggiornato")
+
+    def chiudi(self):
+        """Fine senza riavvio (errori, release non attivata): via ogni avviso."""
+        if self.aperto:
+            self.aperto = False
+            self._prova(lambda: self._spegni("nessuno"), "Avviso agli utenti ritirato")
+
+
+def _attendi_sito_iis(site_name, scrivi) -> bool:
+    """Aspetta che il sito risponda leggendo indirizzo e porta dai binding di IIS."""
+    ps = (f"Import-Module WebAdministration; Get-WebBinding -Name '{_ps_escape(site_name)}' | "
+          "ForEach-Object { $_.protocol + '|' + $_.bindingInformation }")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=30, creationflags=subprocess.CREATE_NO_WINDOW)
+        righe = [x.strip() for x in r.stdout.splitlines() if x.strip().startswith(("http|", "https|"))]
+        if not righe:
+            raise RuntimeError(f"nessun binding per {site_name}")
+        riga = next((x for x in righe if x.startswith("https|")), righe[0])
+        protocollo, info = riga.split("|", 1)
+        _, porta, host = info.rsplit(":", 2)
+        if attendi_portale(protocollo, int(porta), host):
+            scrivi("  ✓ Il portale risponde", "ok")
+            return True
+        scrivi("  ⚠ Il portale non risponde ancora dopo 150 secondi: controllare il log di waitress", "warn")
+    except Exception as e:
+        scrivi(f"  ⚠ Risposta del portale non verificata: {e}", "warn")
+    return False
 
 
 # ─────────────────────────────────────────────────────────────
@@ -5803,6 +6003,7 @@ class ReleaseRunPage(Page):
 
     def _dispatch(self):
         """Wrapper crash-safe: garantisce che _on_done sia sempre chiamato."""
+        self._avviso = None
         try:
             if self.cfg.mode == "create":
                 self._run_create()
@@ -5813,6 +6014,8 @@ class ReleaseRunPage(Page):
             else:
                 self._run_promote()
         except Exception as e:
+            if self._avviso is not None:
+                self._avviso.chiudi()
             self._log_line(f"\n✗ Errore critico imprevisto: {e}", "err")
             self._log_line(traceback.format_exc(), "err")
             if self._log_file:
@@ -6196,6 +6399,12 @@ class ReleaseRunPage(Page):
                 self._append_error(errors, "collectstatic")
                 self._log_line("  ✗ collectstatic fallito", "err")
 
+        # Da qui il portale cambia sotto chi lo usa: si avvisa prima delle migrazioni. Dopo
+        # collectstatic, che riporta stato.json a quello vuoto della release.
+        avviso = self._avviso = AvvisoAggiornamento(ep, self._log_line)
+        if collectstatic_ok:
+            avviso.prepara(_read_release_version(rel_dir), self._novita(ep / "current", rel_dir))
+
         # 5. migrate: solo le migrazioni pendenti
         step(5, "Django migrate", 65)
         migrate_ok = False
@@ -6286,7 +6495,9 @@ class ReleaseRunPage(Page):
             # riallineo alla release che resta attiva, cosi' un suo riavvio trova
             # i propri statici.
             _riallinea_statici_release_attiva(self, venv_py, cur, settings, env_vars)
+            avviso.chiudi()
         else:
+            avviso.riavvio()
             try:
                 _create_junction(cur, rel_dir)
                 activated_release = True
@@ -6294,6 +6505,7 @@ class ReleaseRunPage(Page):
             except Exception as e:
                 self._append_error(errors, str(e))
                 self._log_line(f"  ✗ Junction: {e}", "err")
+                avviso.chiudi()
 
         # 7. IIS recycle
         step(7, "Riavvio App Pool IIS", 93)
@@ -6318,6 +6530,8 @@ class ReleaseRunPage(Page):
             except Exception as e:
                 self._append_error(errors, "iis recycle")
                 self._log_line(f"  ✗ IIS recycle: {e}", "err")
+            _attendi_sito_iis(site_name, self._log_line)
+            avviso.finito()
             self._q_sync_after_deploy(ep, cfg.environment, errors)
 
         # 8. Verifica post-deploy: schedule django-q + check + migrazioni + readyz
@@ -6358,6 +6572,14 @@ class ReleaseRunPage(Page):
             try: self._log_file.close()
             except: pass
         self._log.after(800, self._on_done)
+
+    def _novita(self, attiva, nuova) -> list[str]:
+        """Titoli del CHANGELOG che la release nuova aggiunge a quella attiva."""
+        try:
+            return novita_della_release(*((Path(r) / "CHANGELOG.md").read_text(encoding="utf-8-sig", errors="replace")
+                                          for r in (attiva, nuova)))
+        except OSError:
+            return []
 
     # ── Crea Hotfix (DEV) ────────────────────────────────────
 
@@ -6577,6 +6799,9 @@ class ReleaseRunPage(Page):
             self._log_line("  Skip — riciclo IIS disattivato.", "dim")
         else:
             site_name = f"PortaleNovicrom-{cfg.environment.upper()}"
+            avviso = self._avviso = AvvisoAggiornamento(ep, self._log_line)
+            avviso.dati = {"versione": manifest.get("version") or ""}
+            avviso.riavvio()
             ps = (f"Restart-WebAppPool -Name '{cfg.app_pool_name}' -ErrorAction SilentlyContinue; "
                   f"Start-Website -Name '{site_name}' -ErrorAction SilentlyContinue")
             try:
@@ -6592,6 +6817,8 @@ class ReleaseRunPage(Page):
             except Exception as e:
                 self._append_error(errors, "iis recycle")
                 self._log_line(f"  ✗ IIS recycle: {e}", "err")
+            _attendi_sito_iis(site_name, self._log_line)
+            avviso.finito()
 
         self._set_progress(100, "Hotfix applicato!")
         self._finish_hotfix(errors)

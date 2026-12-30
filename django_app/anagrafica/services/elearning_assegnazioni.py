@@ -27,6 +27,19 @@ logger = logging.getLogger(__name__)
 STATI_DA_ASSEGNARE = ("MAI_FREQUENTATO", "SCADUTO")  # in scadenza: vedi finestra di rinnovo
 
 
+def esonera_esterni() -> int:
+    """Le assegnazioni mai iniziate dei collaboratori esterni diventano «Esonerato»: non sono da formare.
+
+    Riguarda quelle nate prima della regola (30/12/2026); chi ha già iniziato o finito non si tocca."""
+    from ..models_formazione import TrainingAssignment
+    from .esterni import esterni_ids
+
+    fuori = esterni_ids()
+    if not fuori:
+        return 0
+    return TrainingAssignment.objects.filter(legacy_anagrafica_id__in=fuori, stato="ASSEGNATO").update(stato="ESONERATO")
+
+
 def sincronizza(legacy_ids=None, *, oggi=None, notifica: bool = True) -> dict:
     """Crea le assegnazioni mancanti per gli obblighi su corsi e-learning pubblicati."""
     from ..models_formazione import ElearningConfig, TrainingAssignment
@@ -43,9 +56,10 @@ def sincronizza(legacy_ids=None, *, oggi=None, notifica: bool = True) -> dict:
     from .elearning_fruizione import corsi_pubblicati
     pubblicati = set(corsi_pubblicati().values_list("pk", flat=True))
     report = {"persone": 0, "assegnate": 0, "rinnovi": 0, "gia_presenti": 0}
+    report["esterni_esonerati"] = esonera_esterni()
     if not pubblicati:
         return report
-    persone = {d.id: d for d in ctx._tutti() if d.data_cessazione is None and d.attivo_legacy}
+    persone = {d.id: d for d in ctx._tutti() if d.data_cessazione is None and d.attivo_legacy and not d.esterno}
     if legacy_ids is not None:
         voluti = {ctx.canonico(int(i)) for i in legacy_ids}
         persone = {pid: p for pid, p in persone.items() if pid in voluti}

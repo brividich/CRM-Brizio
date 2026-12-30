@@ -495,11 +495,13 @@ def iscrivi_persone(sessione, ids, user, *, note: str = "", forza: bool = False)
     from core.persone_tendine import cessati_anagrafica_ids
 
     from ..models_formazione import TrainingAssignment
+    from .esterni import esterni_ids
     from .training_eligibility import prerequisiti_mancanti_molti
 
     ids = list(dict.fromkeys(int(i) for i in ids))
     noti = set(AnagraficaDipendente.objects.filter(id__in=ids).values_list("id", flat=True))
     cessati = cessati_anagrafica_ids()
+    esterni = esterni_ids()
     gia = dict(TrainingEnrollment.objects.filter(sessione=sessione, legacy_anagrafica_id__in=ids)
                .values_list("legacy_anagrafica_id", "stato"))
     mancanti = prerequisiti_mancanti_molti(sessione.corso, [i for i in ids if i not in gia])
@@ -520,6 +522,8 @@ def iscrivi_persone(sessione, ids, user, *, note: str = "", forza: bool = False)
                 saltati[lid] = "persona non trovata"
             elif lid in cessati:
                 saltati[lid] = "non è più in forza"
+            elif lid in esterni:
+                saltati[lid] = "collaboratore esterno: non si iscrive ai corsi"
             elif lid in mancanti and not forza:
                 fermi[lid] = mancanti[lid]
                 saltati[lid] = "senza prerequisiti: " + ", ".join(mancanti[lid])

@@ -72,6 +72,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # CORE — bot Telegram: legge le domande preimpostate scritte nel gruppo (/menu, pulsanti) e risponde
+        # in sola lettura. No-op se l'interruttore in Asset critici › Impostazioni è spento o manca il token.
+        "name": "core_telegram_domande",
+        "func": "core.tasks.run_telegram_domande",
+        "schedule_type": "I",
+        "minutes": 1,
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # CONTATORI — sorveglianza degli asset critici ogni 2 minuti: ping, porta TCP, SNMP e porta
         # dello switch; al cambio di stato email, notifica e alert SOC. Esegue anche la guardia.
         "name": "contatori_sorveglianza",

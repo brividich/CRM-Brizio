@@ -236,6 +236,9 @@ def efficacia_non_efficace(dati: AuditIsms) -> bool:
 
 def problemi_chiusura_isms(audit: Audit) -> list[str]:
     """Come per le NC EN 9100: ogni NC deve avere la CAR con il piano azioni approvato."""
+    from .regole_car import generale
+
+    solo_maggiori = generale().apertura == "MAGGIORI"
     problemi = []
     for riga in righe_con_rilievo(audit):
         if riga.rilievo != RILIEVO_ISMS_NC:
@@ -243,6 +246,8 @@ def problemi_chiusura_isms(audit: Audit) -> list[str]:
         car = getattr(riga.ofi, "car_procedurale", None) if riga.ofi_id else None
         if not riga.ofi_id:
             problemi.append(f"{riga.riferimento}: la NC non è nel Registro OFI.")
+        elif car is None and solo_maggiori and riga.gravita != "MAGGIORE":
+            continue
         elif car is None:
             problemi.append(f"{riga.riferimento}: apri la CAR della NC n. {riga.ofi.numero}.")
         elif not car.approvata_il:

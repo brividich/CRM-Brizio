@@ -154,8 +154,10 @@ def persone_ammesse(a: Attore) -> list[dict]:
     from core.naming import chiave_testo
     from core.persone_tendine import cessati_anagrafica_ids
 
+    from .esterni import esterni_ids
+
     ids = set(in_forza()) if (a.gestione or a.ha(SIGLA_COMPETENZE)) else set(a.team)
-    ids -= cessati_anagrafica_ids()  # tendina: solo chi ha il rapporto in corso
+    ids -= cessati_anagrafica_ids() | esterni_ids()  # tendina: rapporto in corso, niente collaboratori esterni
     nomi = struttura_vista._nomi(sorted(ids))
     righe = [{"id": i, "nome": nomi.get(i) or f"#{i}"} for i in ids]
     righe.sort(key=lambda p: chiave_testo(p["nome"]))

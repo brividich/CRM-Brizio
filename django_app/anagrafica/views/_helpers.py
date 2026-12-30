@@ -74,6 +74,13 @@ def _file_field_url(file_field) -> str:
         return ""
 
 
+def _mai_candidati_ids() -> set[int]:
+    """Ex dipendenti e collaboratori esterni: mai proposti né sollecitati (``services.in_forza.mai_candidati_ids``)."""
+    from ..services.esterni import esterni_ids
+
+    return _cessati_legacy_ids() | esterni_ids()
+
+
 def _cessati_legacy_ids() -> set[int]:
     """Insieme dei ``legacy_anagrafica_id`` con rapporto cessato (ex dipendenti).
 
@@ -583,10 +590,12 @@ def _upsert_dipendente_qualifica(legacy_id, tipo, data_conseguimento, data_scade
 # Aree aziendali + Reparti — gerarchia a due livelli
 # ---------------------------------------------------------------------------
 
-def _dipendenti_picker_rows() -> list[dict]:
-    """Elenco compatto dipendenti in forza per la selezione del caporeparto."""
+def _dipendenti_picker_rows(*, candidabili: bool = False) -> list[dict]:
+    """Elenco compatto dipendenti in forza per la selezione del caporeparto.
+
+    ``candidabili``: senza i collaboratori esterni, per scegliere chi va a un corso o a una qualifica."""
     rows = fetch_anagrafica_rows(deduplicate=True)
-    cessati = _cessati_legacy_ids()
+    cessati = _mai_candidati_ids() if candidabili else _cessati_legacy_ids()
     items: list[dict] = []
     for row in rows:
         legacy_id = int(row.get("id") or 0)
@@ -747,7 +756,8 @@ def _build_scadenzario_voci(
 
     # Gli ex dipendenti (rapporto cessato) non devono comparire nello scadenzario
     # in NESSUNA sorgente: il filtro va applicato a monte, non solo ai contratti.
-    cessati = _cessati_legacy_ids()
+    # Nemmeno i collaboratori esterni: non hanno scadenze da seguire.
+    cessati = _mai_candidati_ids()
 
     # ``tutte_le_fonti``: raccolta senza permessi per lo scadenzario generale, che
     # poi decide da sé chi vede cosa (scadenzario/visibilita.py).
@@ -1239,7 +1249,7 @@ def _candidati_rinnovo_corso(corso, sessione=None) -> list[dict]:
             .values_list("legacy_anagrafica_id", flat=True)
         )
     nomi = _build_nomi_map()
-    cessati = _cessati_legacy_ids()
+    cessati = _mai_candidati_ids()
     out: list[dict] = []
     for d in deadlines:
         lid = d.legacy_anagrafica_id
