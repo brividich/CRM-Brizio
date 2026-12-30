@@ -22,6 +22,10 @@ API = "https://api.telegram.org/bot{token}/{metodo}"
 MAX_CARATTERI = 3500
 TIMEOUT_S = 10
 _IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_UNC = re.compile(r"\\\\[^\s,;)»]+")
+_DISCO = re.compile(r"\b[A-Za-z]:\\[^\s,;)»]*")
+_ACCOUNT = re.compile(r"\b[A-Za-z][\w-]{1,30}\\[\w.$-]+")
 
 
 def configurato() -> bool:
@@ -29,8 +33,10 @@ def configurato() -> bool:
 
 
 def pulisci(testo: str) -> str:
-    """Niente indirizzi IP nel messaggio, lunghezza entro il limite di Telegram."""
-    return _IPV4.sub("[IP]", str(testo or "")).strip()[:MAX_CARATTERI]
+    """Niente indirizzi IP, email, percorsi di rete o account DOMINIO\\utente nel messaggio; lunghezza entro il limite di Telegram."""
+    testo = _DISCO.sub("[percorso]", _UNC.sub("[percorso]", str(testo or "")))
+    testo = _ACCOUNT.sub("[account]", _EMAIL.sub("[email]", testo))
+    return _IPV4.sub("[IP]", testo).strip()[:MAX_CARATTERI]
 
 
 def chiama(metodo: str, dati: dict, *, timeout: int = TIMEOUT_S) -> tuple[bool, object, str]:

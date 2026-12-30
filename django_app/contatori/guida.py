@@ -767,7 +767,10 @@ SEZIONI: list[dict] = [
                 "Token e chat stanno nel .env del server (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID); «Prova invio» manda un messaggio "
                 "di prova. Serve l'uscita del firewall verso api.telegram.org. «Risposte alle domande nel gruppo» (spento di default): nel "
                 "gruppo si scrive /menu e si tocca un pulsante (Asset critici, Checklist, SOC, Backup e server); il bot risponde "
-                "entro un minuto, solo in quel gruppo e solo in lettura, con codici, stati e conteggi.",
+                "entro un minuto, solo in quel gruppo e solo in lettura. Checklist: avanzamento, voci fatte con l'ora, voci da fare con la "
+                "scadenza e il ritardo, riaccensioni al rientro. Asset: stato, cadute delle ultime 24 ore con la durata, manutenzioni. "
+                "SOC: i 10 alert più gravi con fonte e stato, letture dei dati. Backup: ultimo FULL, LOG, copia fuori sede, prova di "
+                "ripristino, dischi, job Veeam per nome, lavori pianificati in ritardo. Mai nomi di persone, IP, email, account o percorsi.",
                 "Prova automatica (Impostazioni, attiva): il primo giorno feriale del mese, dalle 9, parte da sola (dal mese dopo la "
                 "messa in funzione). Se nessuno conferma entro 24 ore (Impostazioni › «sollecito dopo») parte l'email «Prova "
                 "dell'allarme NON confermata» a destinatari e secondo livello: è la prova documentata che gli avvisi arrivano.",
