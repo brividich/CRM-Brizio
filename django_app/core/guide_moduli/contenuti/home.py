@@ -404,6 +404,16 @@ GUIDA = {
     ],
     "problemi": [
         {
+            "sintomo": "Premo un pulsante e compare «La sessione è scaduta» oppure «Ora è collegata un'altra persona»",
+            "perche": "la pagina era aperta da prima e nel frattempo l'accesso è finito o su quel browser è entrato qualcun altro: "
+                      "il portale non invia niente, per non perdere i dati e non registrarli a nome di un'altra persona.",
+            "fare": [
+                "Non chiudere la pagina: quello che hai scritto è ancora lì.",
+                "Premi «Accedi in un'altra scheda» (o apri il portale in un'altra scheda) ed entra con il tuo accesso.",
+                "Torna alla pagina di prima e premi di nuovo il pulsante.",
+            ],
+        },
+        {
             "sintomo": "In Ctrl+K compare «N fonti in arrivo…» oppure «N fonti non hanno risposto»",
             "perche": "la prima risposta parte dopo al massimo mezzo secondo con le fonti già pronte; le altre si chiedono di nuovo da sole (fino a due volte: "
                       "circa 3 secondi la prima, 6 la seconda) e i loro gruppi si aggiungono quando arrivano. «Non hanno risposto» vuol dire che anche dopo "

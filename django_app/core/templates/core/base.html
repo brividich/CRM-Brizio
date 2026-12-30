@@ -46,6 +46,9 @@
   <link rel="stylesheet" href="{% static 'core/css/hub-aggiornamento.css' %}">
   {# Token CSRF in testata: gli script di pagina che inviano subito (chat da «Cosa faccio qui?» o Ctrl+K) lo trovano già; in fondo al body arrivava dopo (403). #}
   <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="hub-utente" content="{% if user.is_authenticated %}{{ user.pk|stringformat:'s' }}{% endif %}">
+  {# Primo di tutti: se il codice di sicurezza della pagina è scaduto lo aggiorna prima dell'invio, senza ricaricare. #}
+  <script src="{% static 'core/js/hub-codice-scaduto.js' %}?v=20261230"></script>
   {# Prima di ogni richiesta asincrona: intercetta fetch/XHR per i messaggi flash. #}
   <script src="{% static 'core/js/hub-flash.js' %}"></script>
   {# Prima di ogni invio: data-hub-confirm apre la finestra di conferma del portale. #}

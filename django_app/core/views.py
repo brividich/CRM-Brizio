@@ -16,7 +16,9 @@ from django.urls import reverse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.middleware.csrf import get_token
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
 
 from core import naming
 from core.redirects import safe_next
@@ -356,12 +358,34 @@ def csrf_failure(request, reason=""):
         messages.warning(request, "Sessione scaduta o cookie mancante. Riapri la pagina e riprova.")
         return redirect(target)
 
-    return render(
-        request,
-        "core/pages/csrf_failure.html",
-        {"reason": reason, "login_path": login_path},
-        status=403,
-    )
+    if _is_json_request(request):
+        risposta = JsonResponse(
+            {"ok": False, "csrf_retry": True, "error": "La pagina non era aggiornata: ricaricala e riprova."},
+            status=403,
+        )
+    else:
+        risposta = render(
+            request,
+            "core/pages/csrf_failure.html",
+            {"reason": reason, "login_path": login_path, "ritorno": _csrf_recovery_target(request, login_path)},
+            status=403,
+        )
+    # Dice agli script che il rifiuto è per il codice scaduto, non per i permessi.
+    risposta["X-Hub-Codice-Scaduto"] = "1"
+    return risposta
+
+
+@require_GET
+@never_cache
+def api_sessione_stato(request):
+    """Chi è collegato ora e il codice CSRF valido: lo chiede ``hub-codice-scaduto.js`` prima di un invio.
+
+    L'id serve a non inviare a nome di un'altra persona una pagina aperta prima di un cambio
+    di accesso (postazioni condivise).
+    """
+    if not request.user.is_authenticated:
+        return JsonResponse({"ok": False, "reason": "unauthenticated"}, status=401)
+    return JsonResponse({"ok": True, "utente": str(request.user.pk), "token": get_token(request)})
 
 
 def health(request):
