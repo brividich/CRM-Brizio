@@ -6,7 +6,7 @@
     {% if obiettivo_colonna %}<td><span class="es-s-lv"><b class="es-s-lv-{{ r.richiesto.codice }}">{{ r.richiesto.codice }}</b></span></td>{% endif %}
     {% for c in r.celle %}<td class="{% if c.manca %}rq-manca{% endif %}"><span class="es-s-lv"><b class="es-s-lv-{{ c.oggi.codice|default:'n' }}">{{ c.oggi.codice|default:"–" }}</b></span>
       {% if c.requisito %}<small>Manca: {{ c.requisito }}</small>{% endif %}
-      {% if c.iscrizione %}<small>Edizione {{ c.iscrizione.sessione.codice_sessione }}: {{ c.iscrizione.get_stato_display|lower }}</small>{% endif %}
+      {% if c.iscrizione %}<small>Edizione {{ c.iscrizione.sessione.codice_sessione }}: {{ c.iscrizione.esito_label|lower }}</small>{% endif %}
       {% if puo_iscrivere and c.da_iscrivere %}<form method="post" action="{% url 'anagrafica:formazione_rinnovo_da_scadenzario' %}" class="rq-sit-iscrivi">{% csrf_token %}
         <input type="hidden" name="corso_id" value="{{ c.corso_manca.pk }}"><input type="hidden" name="dipendenti_selezionati" value="{{ c.persona }}"><input type="hidden" name="back" value="{{ torna_qui }}">
         <button type="submit" class="rq-btn rq-btn-s" title="Scegli un'edizione già pianificata del corso «{{ c.corso_manca.titolo }}» o creane una nuova. A corso completato la riga della sessione si compila da sola.">Iscrivi a un'edizione</button>

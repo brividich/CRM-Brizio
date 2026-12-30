@@ -242,6 +242,8 @@ def righe_risultati(corso) -> list[dict]:
             stato = SCADUTO
         else:
             stato = DA_INIZIARE
+            if en is not None and en.stato == "ASSENTE" and not aperta:
+                etichetta = en.esito_label  # «Non fatto in tempo» dalle edizioni online
         r = anag.get(lid, {})
         tot = (e.n_slide_totali if e else 0) or 0
         viste = (e.ultima_slide_ordine if e else 0) or 0

@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 STATI_APERTI = ("ISCRITTO", "IN_CORSO")
 STATI_FINALI = ("COMPLETATO", "NON_IDONEO", "ASSENTE", "RITIRATO")
+MOTIVO_ONLINE_SCADUTA = "test non fatto entro la scadenza della lezione"
 MARGINE_MINUTI = 30          # il QR vale da mezz'ora prima a mezz'ora dopo la lezione
 USCITA_DOPO_MINUTI = 30      # una seconda firma prima di 30' dall'ingresso non è un'uscita
 SOGLIA_PRESENZA_PREDEFINITA = 90
@@ -380,7 +381,7 @@ def proposta(sessione) -> list[RigaChiusura]:
         elif test_ok is False:
             r.proposto, r.motivo = "NON_IDONEO", "test non superato"
         elif online_scaduta and test_ok is not True:
-            r.proposto, r.motivo = "ASSENTE", "test non fatto entro la scadenza della lezione"
+            r.proposto, r.motivo = "ASSENTE", MOTIVO_ONLINE_SCADUTA
         elif esame and test_ok is not True:
             r.motivo = "il corso chiede la verifica finale: manca il test"
         elif not ha_lezioni and sessione.modalita == "ESTERNO":
@@ -581,10 +582,55 @@ def aggiorna_stati(oggi=None) -> int:
     non registra gli esiti. Ritorna quante edizioni ha aggiornato."""
     oggi = oggi or timezone.localdate()
     try:
+        segna_non_in_tempo(oggi)
+    except Exception:
+        logger.exception("Iscritti alle lezioni online scadute non aggiornati")
+    try:
         return TrainingSession.objects.filter(stato="PIANIFICATA", data_inizio__lte=oggi).update(stato="IN_CORSO")
     except Exception:
         logger.exception("Stato automatico delle edizioni non aggiornato")
         return 0
+
+
+NOTA_NON_IN_TEMPO = "Non fatto in tempo: la lezione online scadeva il "
+
+
+def segna_non_in_tempo(oggi=None) -> int:
+    """Lezione online scaduta: chi non ha superato il test risulta subito «Non fatto in tempo»
+    (stato ASSENTE), senza aspettare la chiusura dell'edizione. Nessuna notifica a nessuno.
+
+    Le regole sono quelle della chiusura (``proposta``): ex dipendenti, chi ha completato per
+    altra strada e chi ha un test non superato restano da decidere lì. Per farlo recuperare si
+    iscrive la persona a un'altra edizione."""
+    oggi = oggi or timezone.localdate()
+    n = 0
+    for s in (TrainingSession.objects
+              .filter(modalita="ONLINE", stato__in=STATI_NON_CHIUSI, approvata_il__isnull=True,
+                      lezione_online__pubblicata_il__isnull=False, lezione_online__scadenza__lt=oggi,
+                      iscrizioni__stato__in=STATI_APERTI, iscrizioni__verifica_superata__isnull=True)
+              .select_related("corso", "lezione_online").distinct()):
+        ids = [r.enrollment.pk for r in proposta(s)
+               if r.proposto == "ASSENTE" and not r.finale and r.motivo == MOTIVO_ONLINE_SCADUTA]
+        nota = f"{NOTA_NON_IN_TEMPO}{s.lezione_online.scadenza:%d-%m-%Y}."
+        for e in s.iscrizioni.filter(pk__in=ids):
+            # Condizioni ripetute nella scrittura: un test consegnato nel frattempo vince.
+            n += (TrainingEnrollment.objects
+                  .filter(pk=e.pk, stato__in=STATI_APERTI, verifica_superata__isnull=True)
+                  .update(stato="ASSENTE", note=((e.note + "\n") if e.note else "") + nota, updated_at=timezone.now()))
+    return n
+
+
+def riapri_non_in_tempo(sessione, cfg) -> int:
+    """Scadenza spostata in avanti: chi era stato segnato in automatico torna «Iscritto»."""
+    if sessione.is_chiusa or (cfg.scadenza and cfg.scadenza < timezone.localdate()):
+        return 0
+    n = 0
+    for e in sessione.iscrizioni.filter(stato="ASSENTE", note__contains=NOTA_NON_IN_TEMPO):
+        e.stato = "ISCRITTO"
+        e.note = "\n".join(r for r in e.note.splitlines() if not r.startswith(NOTA_NON_IN_TEMPO))
+        e.save(update_fields=["stato", "note", "updated_at"])
+        n += 1
+    return n
 
 
 def scadenza_online(sessione):

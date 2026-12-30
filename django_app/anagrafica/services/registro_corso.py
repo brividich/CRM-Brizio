@@ -115,7 +115,7 @@ def cronologia(corso, legacy_id: int) -> list[Ciclo]:
                          f"{s.get_modalita_display()} · dal {s.data_inizio:%d/%m/%Y}" if s.data_inizio else s.get_modalita_display(),
                          NEUTRO, en.assignment.ciclo if en.assignment_id else None))
         if en.stato in ("ASSENTE", "RITIRATO", "NON_IDONEO"):
-            ev.append(Evento(en.updated_at, en.get_stato_display(), f"edizione {s.codice_sessione}", KO,
+            ev.append(Evento(en.updated_at, en.esito_label, f"edizione {s.codice_sessione}", KO,
                              en.assignment.ciclo if en.assignment_id else None))
     da_link = set(TrainingElearningRispostaAperta.objects.filter(corso=corso, legacy_anagrafica_id=legacy_id,
                                                                 record__isnull=False).values_list("record_id", flat=True))
