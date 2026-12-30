@@ -30,6 +30,13 @@ class GuidaContenutoTests(TestCase):
             ids = [s["id"] for s in guida["sezioni"]]
             self.assertEqual(len(ids), len(set(ids)))
 
+    def test_ogni_blocco_e_di_un_tipo_mostrato(self):
+        # Un tipo sconosciuto sparisce senza errori, sia nella pagina sia nel PDF.
+        for guida in G._GUIDE.values():
+            for sezione in guida["sezioni"]:
+                tipi = {tipo for tipo, _ in sezione["blocchi"]}
+                self.assertLessEqual(tipi, {"p", "ul", "passi", "nota", "def"}, sezione["id"])
+
     def test_pdf_generato(self):
         pdf = G.render_guida_pdf(G.GUIDA_AUDIT, generato_da="Test", generato_il="12/10/2026")
         self.assertTrue(pdf.startswith(b"%PDF"))
@@ -46,6 +53,7 @@ class GuidaPagineTests(TestCase):
         for ancora in ("panoramica", "ruoli", "pagina-audit", "pagina-verifica", "pagina-car", "ofi-lista"):
             self.assertContains(resp, f'id="{ancora}"')
         self.assertContains(resp, "Scarica PDF")
+        self.assertContains(resp, "<li>«Nuovo Self Audit»")
 
     def test_pdf_scaricabile(self):
         resp = self.client.get(reverse("sistema_gestione:audit_guida"), {"pdf": "1"})
