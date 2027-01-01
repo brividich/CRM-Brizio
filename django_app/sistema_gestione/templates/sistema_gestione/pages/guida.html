@@ -13,8 +13,8 @@
 .sg-guide-sec:target{ outline:2px solid var(--primary,#1f87cd); outline-offset:2px; }
 .sg-guide-sec h2{ margin:0 0 10px; font-size:17px; display:flex; gap:10px; align-items:baseline; }
 .sg-guide-n{ font-family:var(--hub-mono,monospace); font-size:12px; font-weight:800; color:var(--primary,#1f87cd); }
-.sg-guide-sec p, .sg-guide-sec ul, .sg-guide-sec dl{ margin:0 0 10px; line-height:1.6; font-size:14px; }
-.sg-guide-sec ul{ padding-left:20px; display:flex; flex-direction:column; gap:6px; }
+.sg-guide-sec p, .sg-guide-sec ul, .sg-guide-sec ol, .sg-guide-sec dl{ margin:0 0 10px; line-height:1.6; font-size:14px; }
+.sg-guide-sec ul, .sg-guide-sec ol{ padding-left:20px; display:flex; flex-direction:column; gap:6px; }
 .sg-guide-sec dl{ display:grid; grid-template-columns:minmax(150px,260px) minmax(0,1fr); gap:8px 18px; }
 .sg-guide-sec dt{ font-weight:700; }
 .sg-guide-sec dd{ margin:0; }
@@ -51,6 +51,7 @@ body.theme-dark .sg-guide-n{color:#93c5fd}
         {% for kind, contenuto in sez.blocchi %}
           {% if kind == "p" %}<p>{{ contenuto }}</p>
           {% elif kind == "ul" %}<ul>{% for voce in contenuto %}<li>{{ voce }}</li>{% endfor %}</ul>
+          {% elif kind == "passi" %}<ol>{% for voce in contenuto %}<li>{{ voce }}</li>{% endfor %}</ol>
           {% elif kind == "def" %}<dl>{% for termine, spiegazione in contenuto %}<dt>{{ termine }}</dt><dd>{{ spiegazione }}</dd>{% endfor %}</dl>
           {% elif kind == "nota" %}<div class="sg-guide-nota" role="note">{{ contenuto }}</div>
           {% endif %}

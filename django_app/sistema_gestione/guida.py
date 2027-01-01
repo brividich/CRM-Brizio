@@ -5,7 +5,7 @@ Registro OFI (solo i capitoli del registro e della CAR) e il PDF di ciascuna (`?
 Testo semplice, niente HTML: il template lo mostra con l'autoescape e il PDF lo passa
 da `escape()`.
 
-Blocchi di una sezione: ("p", testo), ("ul", [voci]), ("nota", testo),
+Blocchi di una sezione: ("p", testo), ("ul", [voci]), ("passi", [voci numerate]), ("nota", testo),
 ("def", [(termine, spiegazione)]). Le etichette citate sono quelle visibili nelle
 pagine: se ne cambia una, va aggiornata anche qui. `PAGE_HELP` collega ogni rotta al
 capitolo che la spiega (pulsante «Guida di questa pagina»).
@@ -632,7 +632,7 @@ _PAGINE_AUDIT = [
         "blocchi": [
             ("p", "Da «Audit interni» › «Self Audit LPT». La vede chi consulta gli audit o ha un incarico in «Impostazioni» › "
                   "«Self Audit LPT»."),
-            ("ol", [
+            ("passi", [
                 "«Nuovo Self Audit»: data o mese previsto, auditor, requisiti e «Si ripete». Compare nel calendario fra gli "
                 "audit interni (1P).",
                 "Nella scheda carica la checklist compilata in «Documenti dell'audit» e il verbale con «Carica il verbale».",
