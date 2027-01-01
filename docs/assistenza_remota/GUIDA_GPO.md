@@ -86,6 +86,18 @@ Il server deve poter uscire in HTTPS verso l'indirizzo del flusso.
 2. Amministrazione › ACL canonico › «User Override»: ALLOW su «Collegarsi ai PC» alle due persone.
 3. Per ultimo `ASSISTENZA_REMOTA_ATTIVA=1` e riavvio.
 
+4. In `web.config`, dentro `<rewrite><rules>` e subito dopo la regola `IpClientReale`, aggiungi la regola che ammette gli script solo in HTTPS:
+
+   ```xml
+   <rule name="AssistenzaRemotaSoloHttps" stopProcessing="true">
+     <match url="^assistenza-remota/client/" />
+     <conditions><add input="{HTTPS}" pattern="^off$" /></conditions>
+     <action type="CustomResponse" statusCode="403" statusReason="HTTPS richiesto" statusDescription="HTTPS richiesto" />
+   </rule>
+   ```
+
+   Django dietro IIS non distingue HTTP da HTTPS, quindi il controllo sta qui. Gli script usano comunque sempre HTTPS.
+
 ## 8. Evento 4688: il codice sulla riga di comando
 
 `msra.exe` riceve il codice sulla riga di comando e `powershell.exe` il token. Se è attivo «Includi riga di comando negli eventi di creazione dei processi», finiscono nell'evento 4688 e, se raccolto, in BusinessLOG.
